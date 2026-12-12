@@ -1,0 +1,132 @@
+import type { EmergencyContact, Hazard, Shelter } from '../types'
+
+export const DEMO_SHELTERS: Shelter[] = [
+  {
+    id: '11111111-1111-4111-8111-111111111101',
+    name: 'Nehru Stadium Relief Center',
+    node_id: 'n_nehru',
+    lat: 15.3558,
+    lng: 75.1368,
+    beds_total: 120,
+    beds_used: 85,
+    food_packets: 310,
+    medical_kits: 58,
+    is_open: true,
+    updated_at: '2026-12-12T07:00:00.000Z',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111102',
+    name: 'KIMS Community Hall',
+    node_id: 'n_kims',
+    lat: 15.3602,
+    lng: 75.1322,
+    beds_total: 80,
+    beds_used: 76,
+    food_packets: 145,
+    medical_kits: 42,
+    is_open: true,
+    updated_at: '2026-12-12T07:00:00.000Z',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111103',
+    name: 'KLE Tech Indoor Sports Complex',
+    node_id: 'n_kle',
+    lat: 15.3692,
+    lng: 75.1213,
+    beds_total: 150,
+    beds_used: 42,
+    food_packets: 420,
+    medical_kits: 64,
+    is_open: true,
+    updated_at: '2026-12-12T07:00:00.000Z',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111104',
+    name: 'Keshwapur Town Hall Shelter',
+    node_id: 'n_keshwapur',
+    lat: 15.3595,
+    lng: 75.151,
+    beds_total: 90,
+    beds_used: 90,
+    food_packets: 95,
+    medical_kits: 22,
+    is_open: true,
+    updated_at: '2026-12-12T07:00:00.000Z',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111105',
+    name: 'Railway Junction Relief Camp',
+    node_id: 'n_railway',
+    lat: 15.3459,
+    lng: 75.1489,
+    beds_total: 100,
+    beds_used: 54,
+    food_packets: 230,
+    medical_kits: 38,
+    is_open: true,
+    updated_at: '2026-12-12T07:00:00.000Z',
+  },
+]
+
+export const DEMO_HAZARDS: Hazard[] = [
+  {
+    id: '22222222-2222-4222-8222-222222222201',
+    category: 'waterlogging',
+    severity: 'medium',
+    status: 'confirmed',
+    edge_id: 'e_court_chennamma_1way',
+    lat: 15.3531,
+    lng: 75.1357,
+    note: '[Synthetic] Knee-deep storm drain overflow near District Court approach',
+    reported_by: 'demo-citizen-1',
+    created_at: '2026-12-12T07:05:00.000Z',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222202',
+    category: 'blocked_bridge',
+    severity: 'high',
+    status: 'pending',
+    edge_id: 'e_bridge_tolankere',
+    lat: 15.3618,
+    lng: 75.1258,
+    note: '[Synthetic] Rising nala water submerging Tolankere Bridge deck — awaiting verification',
+    reported_by: 'demo-citizen-2',
+    created_at: '2026-12-12T07:12:00.000Z',
+  },
+]
+
+export const DEMO_CONTACTS: EmergencyContact[] = [
+  { id: 1, name: 'Hubballi Flood Control Room (Synthetic Demo)', phone: '1800-425-0100' },
+  { id: 2, name: 'National Emergency Response (Demo Ref)', phone: '112' },
+  { id: 3, name: 'Fire & Flood Rescue Unit (Demo Ref)', phone: '101' },
+  { id: 4, name: 'KIMS Emergency Trauma Desk (Synthetic)', phone: '0836-237-0000' },
+  { id: 5, name: 'SDRF Hubballi Sector Alpha (Synthetic)', phone: '0836-225-0999' },
+]
+
+export const PRESET_LOCATIONS = [
+  {
+    label: 'Tolankere West (Bridge Demo)',
+    lat: 15.362,
+    lng: 75.1235,
+  },
+  {
+    label: 'Rani Chennamma Circle',
+    lat: 15.3526,
+    lng: 75.1378,
+  },
+  {
+    label: 'Deshpande Nagar',
+    lat: 15.3584,
+    lng: 75.1362,
+  },
+  {
+    label: 'Lamington Rd (One-Way Demo)',
+    lat: 15.3504,
+    lng: 75.1412,
+  },
+  {
+    label: 'Gokul Rd / JCET West',
+    lat: 15.3592,
+    lng: 75.1118,
+  },
+]
