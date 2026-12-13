@@ -17,11 +17,12 @@ def connect() -> psycopg.Connection:
 
 
 def initialize_database() -> None:
-    migration = Path(__file__).parent.parent / "migrations" / "001_initial.sql"
+    migrations = sorted((Path(__file__).parent.parent / "migrations").glob("*.sql"))
     with connect() as connection:
-        for statement in migration.read_text(encoding="utf-8").split(";"):
-            if statement.strip():
-                connection.execute(statement)
+        for migration in migrations:
+            for statement in migration.read_text(encoding="utf-8").split(";"):
+                if statement.strip():
+                    connection.execute(statement)
         connection.execute(
             """
             INSERT INTO shelters

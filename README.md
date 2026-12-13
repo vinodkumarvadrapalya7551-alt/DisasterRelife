@@ -40,6 +40,14 @@ The Python API replaces Supabase for this application. Existing Supabase records
 
 `npm run reset-demo` restores the synthetic shelter, hazard, and contact records in the configured PostgreSQL database while preserving staff accounts.
 
+## Human-supervised Response Desk
+
+The verifier-only Response Desk runs a bounded four-stage workflow: it researches confirmed hazard aggregates, current shelter records, and a fresh snapshot of the official CWC feed; applies deterministic review rules; asks Google Gemini to draft a source-cited summary; and saves the result as a pending-review record with an audit event. It does not expose citizen report notes to Gemini. If the CWC feed is unavailable, the brief marks that source unavailable and explains the coverage limitation.
+
+Configure `GEMINI_API_KEY` only in the server-side root `.env` to enable brief generation; `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. Keep the key out of frontend variables and configure a provider quota/budget. Runs are manual by default; each verifier-triggered run makes one Gemini API request and is rate-limited to three runs per five minutes per verifier account. No background schedule is enabled. Start or recreate the API after changing the key with `docker compose up -d --force-recreate api`.
+
+Briefs are drafts for trained staff. Reviewing or dismissing a draft only records that review; it never sends alerts, dispatches responders, changes hazard or shelter data, or declares an area safe. Staff must verify evidence and consult local incident command. The UI explicitly reports when Gemini is not configured rather than silently falling back to non-AI output.
+
 ## ReLife multilingual chat
 
 ReLife uses Google Cloud Translation to load its supported languages and translate chat messages. Configure the key only on the Python API server (never add it to a `VITE_` variable):

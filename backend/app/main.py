@@ -11,12 +11,18 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .database import connect, initialize_database
+from .response_agents import (
+    ExecutionAgent,
+    ResponseAgentError,
+    response_brief_json,
+    run_response_workflow,
+)
 from .security import (
     anonymous_identity,
     create_access_token,
@@ -32,6 +38,7 @@ _subscribers: set[Any] = set()
 _subscribers_lock = threading.Lock()
 _rate_lock = threading.Lock()
 _request_times: dict[str, deque[float]] = defaultdict(deque)
+_response_request_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 @asynccontextmanager
@@ -94,6 +101,10 @@ class ChatRequest(BaseModel):
     target_language: str = Field(pattern=r"^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8})?$")
 
 
+class ResponseBriefReview(BaseModel):
+    decision: str = Field(pattern=r"^(reviewed|dismissed)$")
+
+
 def user_summary(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": user["sub"],
@@ -117,6 +128,20 @@ def enforce_translation_limit(request: Request) -> None:
             recent.popleft()
         if len(recent) >= 30:
             raise HTTPException(status_code=429, detail="Chat rate limit reached. Try again in a minute.")
+        recent.append(now)
+
+
+def enforce_response_agent_limit(actor_id: str) -> None:
+    now = time.monotonic()
+    with _rate_lock:
+        recent = _response_request_times[actor_id]
+        while recent and recent[0] < now - 300:
+            recent.popleft()
+        if len(recent) >= 3:
+            raise HTTPException(
+                status_code=429,
+                detail="Response brief limit reached. Try again in five minutes.",
+            )
         recent.append(now)
 
 
@@ -401,6 +426,65 @@ def events() -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+def response_brief_row(row: dict[str, Any]) -> dict[str, Any]:
+    return response_brief_json(row)
+
+
+@app.get("/api/response/briefs")
+def list_response_briefs(
+    limit: int = Query(default=10, ge=1, le=50),
+    user: dict[str, Any] = Depends(require_role("verifier")),
+) -> dict[str, Any]:
+    with connect() as connection:
+        rows = connection.execute(
+            "SELECT * FROM response_briefs ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        ).fetchall()
+    return {"briefs": [response_brief_row(row) for row in rows]}
+
+
+@app.post("/api/response/briefs", status_code=201)
+async def create_response_brief(
+    user: dict[str, Any] = Depends(require_role("verifier")),
+) -> dict[str, Any]:
+    enforce_response_agent_limit(user["sub"])
+    try:
+        workflow = await run_response_workflow()
+    except ResponseAgentError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
+    return ExecutionAgent().save_for_human_review(workflow, user["sub"])
+
+
+@app.patch("/api/response/briefs/{brief_id}/review")
+def review_response_brief(
+    brief_id: UUID,
+    payload: ResponseBriefReview,
+    user: dict[str, Any] = Depends(require_role("verifier")),
+) -> dict[str, Any]:
+    with connect() as connection:
+        row = connection.execute(
+            """
+            UPDATE response_briefs
+            SET status = %s, review_decision = %s, reviewed_by = %s, reviewed_at = now()
+            WHERE id = %s AND status = 'pending_review'
+            RETURNING *
+            """,
+            (payload.decision, payload.decision, UUID(user["sub"]), brief_id),
+        ).fetchone()
+        if not row:
+            exists = connection.execute(
+                "SELECT 1 FROM response_briefs WHERE id = %s", (brief_id,)
+            ).fetchone()
+            if not exists:
+                raise HTTPException(status_code=404, detail="Response brief not found.")
+            raise HTTPException(status_code=409, detail="Response brief has already been reviewed.")
+        connection.execute(
+            "INSERT INTO audit_log (actor, action, target) VALUES (%s, %s, %s)",
+            (UUID(user["sub"]), f"response_brief_{payload.decision}", brief_id),
+        )
+    return response_brief_row(row)
 
 
 @app.get("/api/relife/languages")
