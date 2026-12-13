@@ -27,6 +27,10 @@ npm test
 
 The Compose stack connects the Nginx-served React app, FastAPI service, and PostgreSQL on one private Docker network. Open `http://localhost:5173`; `/api` requests (including ReLife and live update events) are proxied to FastAPI. The first backend start creates the PostgreSQL tables and inserts the synthetic Hubballi demo data. For standalone Vite development, run `npm run dev`; it proxies `/api` to `http://127.0.0.1:8000`.
 
+## Vercel deployment
+
+`vercel.json` deploys the Vite frontend and FastAPI backend as Vercel Services and routes `/api/*` requests to Python. Install the Neon integration for the Vercel team, create a database on its Free plan, and connect it to the `disaster-relife` project for Production. Neon supplies `DATABASE_URL`; add a strong, unique `JWT_SECRET` in Vercel Project Settings → Environment Variables. Set `VITE_API_URL` to `/api` for the frontend build. Keep secrets in Vercel settings, never in the repository. MyMemory is the default translation provider and requires no API key.
+
 Create staff accounts from the API container; the command prompts for a password and stores only its Argon2 hash:
 
 ```bash
