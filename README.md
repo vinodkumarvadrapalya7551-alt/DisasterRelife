@@ -4,48 +4,56 @@ Live hazard-avoiding flood evacuation & shelter capacity coordination PWA built 
 
 ## Stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Zustand
+- **Frontend:** React, JavaScript/JSX, Vite, Tailwind CSS, React Router, Zustand
 - **Map & Routing:** Leaflet (OpenStreetMap tiles online, vector `graph.json` lines offline) + custom browser-side Dijkstra routing engine over a 36-node central Hubballi road graph
-- **Backend:** Supabase (Postgres, Anonymous + Staff Auth, Atomic RPCs, Row Level Security, Realtime)
+- **Backend:** Python FastAPI, PostgreSQL, JWT staff/citizen sessions, role-checked API, server-sent events
 - **Offline:** `vite-plugin-pwa` service worker + Dexie (IndexedDB snapshot cache & UUID-deduplicated outbox)
-- **Tests:** Vitest (`src/tests/routing.test.ts`)
+- **Tests:** Vitest (routing and CWC feed tests under `src/tests/`)
+
+## Offline and location safety
+
+The installed PWA caches its app shell, the latest shelter/hazard/contact snapshot, CWC station readings, and flood-extent GeoJSON that has already been opened online. When offline, the status banner includes shortcuts to the cached map, shelter directory, and official CWC snapshot, with the CWC snapshot timestamp shown. Offline, the map uses the local Hubballi road graph instead of map tiles; map tiles are deliberately not bulk-cached. Offline CWC readings and extents are saved snapshots, not live observations. CWC polygons are indicative forecast extents, not street-level confirmation. When downloaded forecast extents cross the local road graph, red danger-zone roads are excluded from routing and orange warning-zone roads are penalized. Shelter routing is only supported inside the locally mapped Hubballi graph area; outside it, the app does not draw a route.
 
 ## Quick Start (Local Development)
 
 ```bash
 npm install
+cp .env.example .env
+# Replace POSTGRES_PASSWORD and JWT_SECRET with unique values in .env.
+# Generate a JWT secret with: openssl rand -hex 32
+docker compose up --build -d
 npm test
-npm run dev
 ```
 
-When `.env.local` is not configured yet, the app automatically runs in **Local Demo Backend** mode (persisted in IndexedDB with cross-tab `BroadcastChannel` realtime sync) so all citizen, verifier, shelter admin, and offline flows work immediately.
+The Compose stack connects the Nginx-served React app, FastAPI service, and PostgreSQL on one private Docker network. Open `http://localhost:5173`; `/api` requests (including ReLife and live update events) are proxied to FastAPI. The first backend start creates the PostgreSQL tables and inserts the synthetic Hubballi demo data. For standalone Vite development, run `npm run dev`; it proxies `/api` to `http://127.0.0.1:8000`.
 
-## Connecting Live Supabase Backend
+Create staff accounts from the API container; the command prompts for a password and stores only its Argon2 hash:
 
-1. Create a project at [supabase.com](https://supabase.com) and enable **Anonymous Sign-Ins** in **Authentication → Providers**.
-2. In the Supabase SQL Editor, run these three scripts in order:
-   1. `supabase/schema.sql`
-   2. `supabase/policies.sql`
-   3. `supabase/seed.sql`
-3. Create staff users in **Authentication → Users** (there is no public staff sign-up) and link their roles in `public.profiles`:
-   ```sql
-   insert into public.profiles (id, role, shelter_id) values
-     ('<VERIFIER_USER_UUID>', 'verifier', null),
-     ('<ADMIN_USER_UUID>', 'shelter_admin', '11111111-1111-4111-8111-111111111101');
-   ```
-4. Copy `.env.example` to `.env.local` for the frontend (only `VITE_` keys):
-   ```env
-   VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
-   ```
-5. Optionally create `.env.seed` on the demo host laptop (never prefix with `VITE_` or deploy) and reset seeded data anytime:
-   ```bash
-   npm run reset-demo
-   ```
+```bash
+docker compose exec api python -m app.staff --email verifier@example.org --role verifier
+docker compose exec api python -m app.staff --email admin@example.org --role shelter_admin --shelter-id 11111111-1111-4111-8111-111111111101
+```
+
+The backend listens on port `8000`; the Vite frontend runs on port `5173`. Set `GOOGLE_TRANSLATE_API_KEY` in the server-side `.env` to enable ReLife translations. Restrict that key to Cloud Translation and configure a quota. ReLife’s answers are short, rule-based guidance—not an emergency service.
+
+The Python API replaces Supabase for this application. Existing Supabase records and staff credentials are **not migrated automatically**; export needed data and recreate staff accounts before switching a live deployment. Keep the existing Supabase project intact until that migration is verified.
+
+`npm run reset-demo` restores the synthetic shelter, hazard, and contact records in the configured PostgreSQL database while preserving staff accounts.
+
+## ReLife multilingual chat
+
+ReLife uses Google Cloud Translation to load its supported languages and translate chat messages. Configure the key only on the Python API server (never add it to a `VITE_` variable):
+
+```bash
+GOOGLE_TRANSLATE_API_KEY=YOUR_RESTRICTED_GOOGLE_TRANSLATE_KEY
+```
+
+Put that value in the root `.env`, then restart the API with `docker compose up -d --force-recreate api`. Restrict the Google Cloud key to the Cloud Translation API and configure a quota/budget for the project. The chat is brief, rule-based flood-safety guidance; it is not an emergency service. Voice input depends on browser speech-recognition support and microphone permission. In an immediate emergency, call 112.
 
 ## Scripts
 
 - `npm run dev` — Start Vite dev server
-- `npm test` — Run all Vitest routing & unseen edge-case tests
-- `npm run build` — Type-check (`tsc -b`) and build production PWA bundle (`dist/`)
-- `npm run reset-demo` — Reset Postgres demo state using `.env.seed`
+- `npm test` — Run all Vitest routing and CWC flood-data tests
+- `npm run build` — Build the production PWA bundle (`dist/`)
+- `npm run reset-demo` — Reset synthetic data through the Python backend
+- `docker compose up --build -d` — Start the frontend, Python API, and PostgreSQL network

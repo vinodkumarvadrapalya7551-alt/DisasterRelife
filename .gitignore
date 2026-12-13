@@ -7,3 +7,6 @@ dist-ssr
 .DS_Store
 
 *.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.venv/
