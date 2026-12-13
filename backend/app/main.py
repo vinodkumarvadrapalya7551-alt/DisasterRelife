@@ -32,8 +32,31 @@ from .security import (
     verify_password,
 )
 
-TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2"
-LANGUAGES_URL = "https://translation.googleapis.com/language/translate/v2/languages"
+MYMEMORY_TRANSLATE_URL = os.getenv(
+    "MYMEMORY_TRANSLATE_URL",
+    "https://api.mymemory.translated.net/get",
+)
+RELIFE_LANGUAGES = [
+    {"code": "ar", "name": "Arabic"},
+    {"code": "bn", "name": "Bengali"},
+    {"code": "zh-CN", "name": "Chinese (Simplified)"},
+    {"code": "en", "name": "English"},
+    {"code": "fr", "name": "French"},
+    {"code": "de", "name": "German"},
+    {"code": "gu", "name": "Gujarati"},
+    {"code": "hi", "name": "Hindi"},
+    {"code": "kn", "name": "Kannada"},
+    {"code": "ml", "name": "Malayalam"},
+    {"code": "mr", "name": "Marathi"},
+    {"code": "ne", "name": "Nepali"},
+    {"code": "pt", "name": "Portuguese"},
+    {"code": "pa", "name": "Punjabi"},
+    {"code": "ru", "name": "Russian"},
+    {"code": "es", "name": "Spanish"},
+    {"code": "ta", "name": "Tamil"},
+    {"code": "te", "name": "Telugu"},
+    {"code": "ur", "name": "Urdu"},
+]
 _subscribers: set[Any] = set()
 _subscribers_lock = threading.Lock()
 _rate_lock = threading.Lock()
@@ -145,37 +168,27 @@ def enforce_response_agent_limit(actor_id: str) -> None:
         recent.append(now)
 
 
-def translated_text(result: dict[str, Any]) -> str:
-    data = result.get("data")
-    translations = data.get("translations") if isinstance(data, dict) else None
-    text = (
-        translations[0].get("translatedText")
-        if isinstance(translations, list) and translations and isinstance(translations[0], dict)
-        else None
-    )
-    if not isinstance(text, str):
-        raise HTTPException(status_code=502, detail="Translation service returned an invalid response.")
-    return html.unescape(text)
-
-
-async def google_translate(text: str, target: str) -> str:
-    key = os.getenv("GOOGLE_TRANSLATE_API_KEY")
-    if not key:
-        raise HTTPException(status_code=503, detail="Google Cloud Translation is not configured on the server.")
+async def mymemory_translate(text: str, source: str, target: str) -> str:
+    if source.lower() == target.lower():
+        return text
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
-                TRANSLATE_URL,
-                params={"key": key},
-                json={"q": text, "target": target, "format": "text"},
+            response = await client.get(
+                MYMEMORY_TRANSLATE_URL,
+                params={"q": text, "langpair": f"{source}|{target}"},
             )
-        data = response.json()
+        result = response.json()
     except (httpx.HTTPError, ValueError):
-        raise HTTPException(status_code=502, detail="Could not reach Google Cloud Translation.")
-    if response.is_error:
-        detail = data.get("error", {}).get("message", "Translation request failed.")
-        raise HTTPException(status_code=502, detail=detail)
-    return translated_text(data)
+        raise HTTPException(status_code=502, detail="Could not reach MyMemory Translation.")
+    if response.is_error or not isinstance(result, dict):
+        raise HTTPException(status_code=502, detail="MyMemory Translation returned an invalid response.")
+    if str(result.get("responseStatus")) != "200":
+        raise HTTPException(status_code=502, detail="MyMemory Translation could not complete the request.")
+    data = result.get("responseData")
+    translated = data.get("translatedText") if isinstance(data, dict) else None
+    if not isinstance(translated, str) or not translated.strip():
+        raise HTTPException(status_code=502, detail="MyMemory Translation returned an invalid response.")
+    return html.unescape(translated)
 
 
 def safety_reply(message: str) -> str:
@@ -490,29 +503,12 @@ def review_response_brief(
 @app.get("/api/relife/languages")
 async def relife_languages(request: Request) -> dict[str, Any]:
     enforce_translation_limit(request)
-    key = os.getenv("GOOGLE_TRANSLATE_API_KEY")
-    if not key:
-        raise HTTPException(status_code=503, detail="Google Cloud Translation is not configured on the server.")
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.get(LANGUAGES_URL, params={"target": "en", "key": key})
-        result = response.json()
-    except (httpx.HTTPError, ValueError):
-        raise HTTPException(status_code=502, detail="Could not load Google Cloud Translation languages.")
-    if response.is_error or not isinstance(result.get("data", {}).get("languages"), list):
-        detail = result.get("error", {}).get("message", "Could not load supported languages.")
-        raise HTTPException(status_code=502, detail=detail)
-    languages = [
-        {"code": item["language"], "name": item["name"]}
-        for item in result["data"]["languages"]
-        if isinstance(item.get("language"), str) and isinstance(item.get("name"), str)
-    ]
-    return {"languages": sorted(languages, key=lambda item: item["name"].casefold())}
+    return {"languages": sorted(RELIFE_LANGUAGES, key=lambda item: item["name"].casefold())}
 
 
 @app.post("/api/relife/chat")
 async def relife_chat(payload: ChatRequest, request: Request) -> dict[str, str]:
     enforce_translation_limit(request)
-    english_message = await google_translate(payload.message.strip(), "en")
+    english_message = await mymemory_translate(payload.message.strip(), payload.target_language, "en")
     reply = safety_reply(english_message)
-    return {"reply": await google_translate(reply, payload.target_language)}
+    return {"reply": await mymemory_translate(reply, "en", payload.target_language)}

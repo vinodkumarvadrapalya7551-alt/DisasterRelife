@@ -34,7 +34,7 @@ docker compose exec api python -m app.staff --email verifier@example.org --role 
 docker compose exec api python -m app.staff --email admin@example.org --role shelter_admin --shelter-id 11111111-1111-4111-8111-111111111101
 ```
 
-The backend listens on port `8000`; the Vite frontend runs on port `5173`. Set `GOOGLE_TRANSLATE_API_KEY` in the server-side `.env` to enable ReLife translations. Restrict that key to Cloud Translation and configure a quota. ReLife’s answers are short, rule-based guidance—not an emergency service.
+The backend listens on port `8000`; the Vite frontend runs on port `5173`. ReLife uses MyMemory for chat translations and does not require a translation API key. Its endpoint can be overridden with `MYMEMORY_TRANSLATE_URL` in the server-side `.env`. ReLife’s answers are short, rule-based guidance—not an emergency service.
 
 The Python API replaces Supabase for this application. Existing Supabase records and staff credentials are **not migrated automatically**; export needed data and recreate staff accounts before switching a live deployment. Keep the existing Supabase project intact until that migration is verified.
 
@@ -50,13 +50,13 @@ Briefs are drafts for trained staff. Reviewing or dismissing a draft only record
 
 ## ReLife multilingual chat
 
-ReLife uses Google Cloud Translation to load its supported languages and translate chat messages. Configure the key only on the Python API server (never add it to a `VITE_` variable):
+ReLife uses MyMemory to translate incoming messages to English and return replies in the selected chat language. The language list includes English and commonly used regional and international languages. The public translation service may impose usage limits; chat text is sent to this third-party service, so avoid entering sensitive personal information.
 
 ```bash
-GOOGLE_TRANSLATE_API_KEY=YOUR_RESTRICTED_GOOGLE_TRANSLATE_KEY
+MYMEMORY_TRANSLATE_URL=https://api.mymemory.translated.net/get
 ```
 
-Put that value in the root `.env`, then restart the API with `docker compose up -d --force-recreate api`. Restrict the Google Cloud key to the Cloud Translation API and configure a quota/budget for the project. The chat is brief, rule-based flood-safety guidance; it is not an emergency service. Voice input depends on browser speech-recognition support and microphone permission. In an immediate emergency, call 112.
+Put that value in the root `.env`, then restart the API with `docker compose up -d --force-recreate api`. The chat is brief, rule-based flood-safety guidance; it is not an emergency service. Voice input depends on browser speech-recognition support and microphone permission. In an immediate emergency, call 112.
 
 ## Scripts
 

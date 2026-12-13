@@ -20,7 +20,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-disasterrelife}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-disasterrelife}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY:-}
+      MYMEMORY_TRANSLATE_URL: ${MYMEMORY_TRANSLATE_URL:-https://api.mymemory.translated.net/get}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}

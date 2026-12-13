@@ -33,7 +33,7 @@ export function ReLifeChatbot() {
         if (!isOpen || languages.length > 0)
             return;
         if (!isPythonBackendConfigured) {
-            setError('Connect the Python backend and configure Google Translation to start chatting.');
+            setError('Connect the Python backend to start chatting.');
             return;
         }
         let cancelled = false;
@@ -81,7 +81,7 @@ export function ReLifeChatbot() {
         if (!text || isSending)
             return;
         if (!isPythonBackendConfigured) {
-            setError('Connect the Python backend and configure Google Translation to start chatting.');
+            setError('Connect the Python backend to start chatting.');
             return;
         }
         const userMessage = { id: nextMessageId.current++, role: 'user', text };
